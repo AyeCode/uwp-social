@@ -277,11 +277,15 @@ function uwp_social_get_user_data( $provider, $redirect_to ) {
 	$requested_user_email = '';
 	$wordpress_user_id    = 0;
 
-	if ( isset( $_SESSION['uwp_social']['uwp::userprofile'] ) && $_SESSION['uwp_social']['uwp::userprofile'] ) {
+	// A cached profile is only valid for the provider it came from.
+	$profile_provider = isset( $_SESSION['uwp_social']['uwp::userprofile:provider'] ) ? (string) $_SESSION['uwp_social']['uwp::userprofile:provider'] : '';
+
+	if ( ! empty( $_SESSION['uwp_social']['uwp::userprofile'] ) && '' !== $profile_provider && strtolower( $provider ) === $profile_provider ) {
 		$hybridauth_user_profile = json_decode( $_SESSION['uwp_social']['uwp::userprofile'] );
 	} else {
-		$hybridauth_user_profile                    = uwp_request_user_social_profile( $provider );
-		$_SESSION['uwp_social']['uwp::userprofile'] = json_encode( $hybridauth_user_profile );
+		$hybridauth_user_profile                             = uwp_request_user_social_profile( $provider );
+		$_SESSION['uwp_social']['uwp::userprofile']          = json_encode( $hybridauth_user_profile );
+		$_SESSION['uwp_social']['uwp::userprofile:provider'] = strtolower( $provider );
 	}
 
 	// must be error template
@@ -303,8 +307,8 @@ function uwp_social_get_user_data( $provider, $redirect_to ) {
 		$user_id = 0;
 	}
 
-	// if not found in uwp social profiles, then check his verified email
-	if ( ! $user_id && ! empty( $hybridauth_user_email_verified ) ) {
+	// if not found in uwp social profiles, then check his verified email (never from a provider that does not confirm it)
+	if ( ! $user_id && ! empty( $hybridauth_user_email_verified ) && uwp_social_provider_verifies_email( $provider ) ) {
 		// check if the verified email exist in wp_users
 		$user_id = (int) uwp_email_exists( $hybridauth_user_email_verified );
 

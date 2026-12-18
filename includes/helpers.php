@@ -26,9 +26,32 @@ function uwp_get_social_profile_by_email_verified( $email_verified )
 {
     global $wpdb;
 
-    $sql = "SELECT user_id FROM `{$wpdb->base_prefix}uwp_social_profiles` WHERE emailverified = %s";
+    $sql = "SELECT user_id, provider FROM `{$wpdb->base_prefix}uwp_social_profiles` WHERE emailverified = %s";
 
-    return $wpdb->get_var( $wpdb->prepare( $sql, $email_verified ) );
+    $rows = $wpdb->get_results( $wpdb->prepare( $sql, $email_verified ) );
+
+    // Rows of providers that do not confirm emails (Facebook) prove nothing.
+    foreach ( (array) $rows as $row ) {
+        if ( uwp_social_provider_verifies_email( $row->provider ) ) {
+            return (int) $row->user_id;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * Whether the provider confirms that the user owns the email it returns.
+ *
+ * @param string $provider Provider id.
+ *
+ * @return bool
+ */
+function uwp_social_provider_verifies_email( $provider )
+{
+    $providers = apply_filters( 'uwp_social_unverified_email_providers', array( 'facebook' ) );
+
+    return ! in_array( strtolower( (string) $provider ), array_map( 'strtolower', (array) $providers ), true );
 }
 
 function uwp_social_store_user_profile( $user_id, $provider, $profile )

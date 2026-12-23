@@ -48,6 +48,9 @@ No questions so far, but don't hesitate to ask!
 
 == Changelog ==
 
+= 1.5.12 - TBD =
+* Unauthenticated shortcode execution via redirect_to on login and register forms - FIXED/SECURITY
+
 = 1.5.11 - 2026-10-28 =
 * Social login buttons lost the return URL when it had more than one query arg (the redirect_to was HTML escaped and not encoded), so the login could stall on "Processing, please wait..."; button URLs are now built with every arg encoded - FIXED
 

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 add_filter( 'query_vars', 'uwp_social_query_vars' );
 function uwp_social_query_vars( $vars ) {
 	$vars[] = "hauth_done";
@@ -307,6 +311,11 @@ function uwp_social_get_user_data( $provider, $redirect_to ) {
 		$user_id = 0;
 	}
 
+	// ignore a leftover row of a user that no longer exists
+	if ( $user_id && ! get_userdata( $user_id ) ) {
+		$user_id = 0;
+	}
+
 	// if not found in uwp social profiles, then check his verified email (never from a provider that does not confirm it)
 	if ( ! $user_id && ! empty( $hybridauth_user_email_verified ) && uwp_social_provider_verifies_email( $provider ) ) {
 		// check if the verified email exist in wp_users
@@ -318,6 +327,10 @@ function uwp_social_get_user_data( $provider, $redirect_to ) {
 		// check if the verified email exist in uwp social profiles
 		if ( ! $user_id ) {
 			$user_id = (int) uwp_get_social_profile_by_email_verified( $hybridauth_user_email_verified );
+
+			if ( $user_id && ! get_userdata( $user_id ) ) {
+				$user_id = 0;
+			}
 		}
 	}
 
@@ -396,19 +409,22 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
 
     if ( ! $user_login ) {
         // attempt to generate user_login from hybridauth user profile display name
-        $user_login = $hybridauth_user_profile->displayName;
+        $user_login = (string) $hybridauth_user_profile->displayName;
 
         // sanitize user login
         $user_login = sanitize_user( $user_login, true );
 
         // remove spaces and dots
-        $user_login = trim( str_replace( array( ' ', '.' ), '_', $user_login ) );
-        $user_login = trim( str_replace( '__', '_', $user_login ) );
+        $user_login = str_replace( array( ' ', '.' ), '_', $user_login );
+        $user_login = str_replace( '__', '_', $user_login );
 
         // if user profile display name is not provided
         if ( empty( $user_login ) ) {
             $user_login = sanitize_user( current( explode( '@', $user_email ) ), true );
         }
+
+        // wp_insert_user() rejects usernames over 60 characters, leave room for a suffix
+        $user_login = mb_substr( $user_login, 0, 50 );
 
         // username should be unique
         if ( username_exists( $user_login ) ) {
@@ -424,12 +440,12 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
 
 
     if ( ! $user_email ) {
-        $user_email   = $hybridauth_user_profile->email;
+        $user_email   = (string) $hybridauth_user_profile->email;
         $email_domain = 'example.com';
         $email_domain = apply_filters( 'uwp_social_login_email_domain', $email_domain );
 
         // generate an email if none
-        if ( ! isset ( $user_email ) OR ! is_email( $user_email ) ) {
+        if ( ! is_email( $user_email ) ) {
             $user_email = strtolower( $provider . "_user_" . $user_login ) . '@' . $email_domain;
         }
 
@@ -441,24 +457,24 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
         }
     }
 
-    $display_name = $hybridauth_user_profile->displayName;
+    $display_name = (string) $hybridauth_user_profile->displayName;
 
     if ( empty( $display_name ) ) {
-        $display_name = $hybridauth_user_profile->firstName;
+        $display_name = (string) $hybridauth_user_profile->firstName;
     }
 
     if ( empty( $display_name ) ) {
         $display_name = strtolower( $provider ) . "_user";
     }
 
-    $first_name = $hybridauth_user_profile->firstName;
-    $last_name  = $hybridauth_user_profile->lastName;
+    $first_name = (string) $hybridauth_user_profile->firstName;
+    $last_name  = (string) $hybridauth_user_profile->lastName;
 
     // Some providers (e.g. X/Twitter's OAuth2 API) only return a single
     // "name" field via displayName, without firstName/lastName. Fall back
     // to splitting the display name so first_name isn't left blank.
     if ( empty( $first_name ) && ! empty( $display_name ) ) {
-        $name_parts = explode( ' ', trim( $display_name ), 2 );
+        $name_parts = explode( ' ', trim( $display_name, " \n\r\t\v\0" ), 2 );
         $first_name = $name_parts[0];
         $last_name  = isset( $name_parts[1] ) ? $name_parts[1] : $last_name;
     }
@@ -475,6 +491,10 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
         $user_login = $user_login_tmp;
     }
 
+    // wp_insert_user() rejects URLs over 100 characters
+    $user_url = esc_url_raw( (string) $hybridauth_user_profile->profileURL );
+    $user_url = mb_strlen( $user_url ) > 100 ? '' : $user_url;
+
     $userdata = array(
         'user_login' => sanitize_user( $user_login ),
         'user_email' => sanitize_email( $user_email ),
@@ -483,8 +503,8 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
 
         'first_name'  => sanitize_text_field( $first_name ),
         'last_name'   => sanitize_text_field( $last_name ),
-        'user_url'    => "'" . esc_url( $hybridauth_user_profile->profileURL ) . "'",
-        'description' => sanitize_textarea_field( $hybridauth_user_profile->description ),
+        'user_url'    => $user_url,
+        'description' => sanitize_textarea_field( (string) $hybridauth_user_profile->description ),
 
         'user_pass' => wp_generate_password()
     );
@@ -514,7 +534,7 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
     // do not continue without user_id
     if ( ! $user_id || ! is_integer( $user_id ) ) {
         if ( is_wp_error( $user_id ) ) {
-            return uwp_social_render_notice( array('message' => __( "An error occurred while creating a new user: ", 'uwp-social' ) . $user_id->get_error_message()) );
+            return uwp_social_render_notice( array('message' => __( "An error occurred while creating a new user: ", 'uwp-social' ) . wp_strip_all_tags( $user_id->get_error_message() )) );
         }
 
         return uwp_social_render_notice( array('message' => __( "An error occurred while creating a new user!", 'uwp-social' )) );
@@ -561,9 +581,8 @@ function uwp_request_user_social_profile( $provider ) {
 			$hybridauth_user_profile = $adapter->getUserProfile();
 		} // if user not connected to provider (ie: session lost, url forged)
 		else {
-			return array(
-				uwp_social_render_notice( array('message' => sprintf( __( "Sorry, we couldn't connect you with <b>%s</b>. <a href=\"%s\">Please try again</a>.", 'uwp-social' ), $provider, site_url( 'wp-login.php', 'login_post' ) )) )
-			);
+			return uwp_social_render_notice( array('message' => sprintf( __( "Sorry, we couldn't connect you with <b>%s</b>. <a href=\"%s\">Please try again</a>.", 'uwp-social' ), esc_html( $provider ), esc_url( site_url( 'wp-login.php', 'login_post' ) ) )) );
+	 
 		}
 	} // if things doesn't go as expected, we display the appropriate error message
 	catch ( Exception $e ) {
@@ -688,7 +707,7 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 						'<strong>ERROR</strong>: Invalid username or incorrect password. <a href="%s">Lost your password</a>?',
 						'uwp-social'
 					),
-					wp_lostpassword_url( home_url() )
+					esc_url( wp_lostpassword_url( home_url() ) )
 				);
 		} elseif ( is_a( $user, 'WP_User' ) ) {
 			$user_id = $user->ID;
@@ -754,7 +773,7 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 
 	if ( ! $require_email && ! $change_username) {
 		$shall_pass = true;
-	} else {;
+	} else {
 		$register_fields    = get_register_form_fields( 1 );
 		$linking_data['provider']                  = $provider;
 		$linking_data['account_linking']           = $account_linking;
@@ -967,7 +986,7 @@ function uwp_delete_social_profiles_on_email_change( $user_id, $old_user_data ) 
     $new_user = get_userdata( $user_id );
 
     // If email has not changed, exit early
-    if ( $old_user_data->user_email === $new_user->user_email ) {
+    if ( ! $new_user || $old_user_data->user_email === $new_user->user_email ) {
         return;
     }
 
@@ -979,8 +998,13 @@ add_action( 'uwp_new_email_activation_success', 'uwp_remove_social_login_authori
 function uwp_remove_social_login_authorisation($user_id){
     global $wpdb;
 
-    $table_name   = uwp_get_table_prefix() . 'uwp_social_profiles';
+    $table_name   = $wpdb->base_prefix . 'uwp_social_profiles';
     $new_user     = get_userdata( $user_id );
+
+    if ( ! $new_user ) {
+        return;
+    }
+
     $new_email    = $new_user->user_email;
 
     // Check if any social profile linked to this user ID has matching email
@@ -991,6 +1015,8 @@ function uwp_remove_social_login_authorisation($user_id){
     ) );
 
     if ( ! $social_email_match ) {
+
+        $social_image = get_user_meta( $user_id, 'uwp_social_user_image', true );
 
         // Delete all social profiles associated with this user
         $wpdb->delete(
@@ -1006,14 +1032,10 @@ function uwp_remove_social_login_authorisation($user_id){
         delete_user_meta( $user_id, 'uwp_current_provider' );
         delete_user_meta( $user_id, 'uwp_social_user_image' );
 
-        $meta_table = uwp_get_table_prefix() . 'uwp_usermeta';
-        $wpdb->update(
-            $meta_table,
-            array( 'avatar_thumb' => '' ),
-            array( 'user_id' => $user_id ),
-            array( '%s' ),
-            array( '%d' )
-        );
+        // Only remove an avatar that came from the social profile, never one the user uploaded.
+        if ( $social_image && $social_image === uwp_get_usermeta( $user_id, 'avatar_thumb', '' ) ) {
+            uwp_update_usermeta( $user_id, 'avatar_thumb', '' );
+        }
     }
 
 }

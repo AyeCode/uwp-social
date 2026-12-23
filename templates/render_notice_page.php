@@ -1,3 +1,8 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -65,7 +70,7 @@
             <tr>
                 <td align="center">
                     <div class="notice-message">
-						<?php echo nl2br( $args['message'] ); ?>
+						<?php echo nl2br( wp_kses_post( $args['message'] ) ); ?>
                     </div>
                 </td>
             </tr>
@@ -75,7 +80,7 @@
 		<tr>
 			<td>
 				<p style="padding: 0;">
-					<a href="<?php echo home_url(); ?>" style="float:left">&xlarr; <?php _e("Back to home", 'uwp-social') ?></a>
+					<a href="<?php echo esc_url( home_url() ); ?>" style="float:left">&xlarr; <?php esc_html_e("Back to home", 'uwp-social') ?></a>
 				</p>
 			</td>
 		</tr>

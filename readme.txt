@@ -3,8 +3,8 @@ Contributors: stiofansisland, paoltaia, ayecode
 Donate link: http://userswp.io/
 Tags: social login, facebook login, google login, twitter login, X login, linkedIn login, login, woocommerce login, facebook, twitter, X, google, social network login, social plugin, userswp
 Requires at least: 6.1
-Tested up to: 7.1
-Stable tag: 1.5.11
+Tested up to: 7.2
+Stable tag: 1.5.12
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -48,7 +48,7 @@ No questions so far, but don't hesitate to ask!
 
 == Changelog ==
 
-= 1.5.12 - TBD =
+= 1.5.12 - 2026-12-23 =
 * Unauthenticated shortcode execution via redirect_to on login and register forms - FIXED/SECURITY
 
 = 1.5.11 - 2026-10-28 =

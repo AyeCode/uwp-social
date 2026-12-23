@@ -1,10 +1,15 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+?>
 <!DOCTYPE html>
 <html>
 <head>
     <meta name="robots" content="NOINDEX, NOFOLLOW">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php bloginfo( 'name' ); ?> - <?php _e( "Oops! We ran into an issue", 'uwp-social' ) ?>.</title>
+    <title><?php bloginfo( 'name' ); ?> - <?php esc_html_e( "Oops! We ran into an issue", 'uwp-social' ) ?>.</title>
     <style type="text/css">
         body {
             background: #f1f1f1;
@@ -84,38 +89,14 @@
 <body>
 <div id="error-page">
     <table width="100%" border="0">
-        <tr>
-            <td align="center"><img src="<?php echo esc_url( UWP_SOCIAL_PLUGIN_URL . 'assets/images/alert.png' ); ?>"/>
-            </td>
-        </tr>
-
-        <tr>
-            <td align="center"><h4><?php _e( "Oops! We ran into an issue", 'uwp-social' ) ?>.</h4></td>
-        </tr>
-
+        <tr><td align="center"><img src="<?php echo esc_url( UWP_SOCIAL_PLUGIN_URL . 'assets/images/alert.png' ); ?>"/></td></tr>
+        <tr><td align="center"><h4><?php _e( "Oops! We ran into an issue", 'uwp-social' ) ?>.</h4></td></tr>
 		<?php
 		if ( isset( $args['message'] ) && ! empty( $args['message'] ) ) {
-			?>
-            <tr>
-                <td>
-                    <div class="error-message">
-                        <?php uwp_error_log( $args['message'].' Data:'. print_r($args), true); ?>
-						<?php echo esc_html( $args['message'] ); ?>
-                    </div>
-                </td>
-            </tr>
-			<?php
+			?><tr><td><div class="error-message"><?php echo wp_kses_post( $args['message'] ); ?></div></td></tr><?php
 		}
 		?>
-
-        <tr>
-            <td>
-                <p style="padding: 0;">
-                    <a href="<?php echo home_url(); ?>"
-                       style="float:left">&xlarr; <?php _e( "Back to home", 'uwp-social' ) ?></a>
-                </p>
-            </td>
-        </tr>
+        <tr><td><p style="padding: 0;"><a href="<?php echo esc_url( home_url() ); ?>" style="float:left">&xlarr; <?php esc_html_e( "Back to home", 'uwp-social' ) ?></a></p></td></tr>
     </table>
 </div>
 </body>

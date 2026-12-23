@@ -149,42 +149,48 @@ class UsersWP_Social {
         return $content.uwp_social_login_buttons('login', false);
     }
 
-    public function social_login_buttons_on_templates($type, $args) {
-	    if ($type == 'register') {
-		    $data = array();
-		    $form_id = ! empty( $args['id'] ) ? absint( $args['id'] ) : 1;
-		    $data['uwp_register_form_id'] = $form_id;
-		    $redirect_page_id = uwp_get_option( 'register_redirect_to' );
-		    if ( !isset( $_REQUEST['redirect_to'] ) && isset( $redirect_page_id ) && (int) $redirect_page_id == - 1 && wp_get_referer() ) {
-			    $redirect_to = esc_url( wp_get_referer() );
-		    } else {
-			    $uwp_forms = new UsersWP_Forms();
-			    $redirect_to = $uwp_forms->get_register_redirect_url( $data, false );
-		    }
+	public function social_login_buttons_on_templates($type, $args) {
+		if ($type == 'register') {
+			$data = array();
+			$form_id = ! empty( $args['id'] ) ? absint( $args['id'] ) : 1;
+			$data['uwp_register_form_id'] = $form_id;
+			$redirect_page_id = uwp_get_option( 'register_redirect_to' );
+			if ( !isset( $_REQUEST['redirect_to'] ) && isset( $redirect_page_id ) && (int) $redirect_page_id == - 1 && wp_get_referer() ) {
+				$redirect_to = esc_url( wp_get_referer() );
+			} else {
+				$uwp_forms = new UsersWP_Forms();
+				$redirect_to = $uwp_forms->get_register_redirect_url( $data, false );
+			}
 
-		    // Store form_id in a filterable way for the template
-		    add_filter('uwp_social_register_form_id', function() use ($form_id) {
-			    return $form_id;
-		    }, 10);
+			// Store form_id in a filterable way for the template
+			add_filter('uwp_social_register_form_id', function() use ($form_id) {
+				return $form_id;
+			}, 10);
 
-		    ob_start();
-		    echo do_shortcode('[uwp_social type="register" form_id="'.$form_id.'" redirect_to="'.$redirect_to.'"]');
-		    echo ob_get_clean();
-	    } else {
-		    $data = array();
-		    $redirect_page_id = uwp_get_option( 'login_redirect_to' );
-		    if ( !isset( $_REQUEST['redirect_to'] ) && isset( $redirect_page_id ) && (int) $redirect_page_id == - 1 && wp_get_referer() ) {
-			    $redirect_to = esc_url( wp_get_referer() );
-		    } else {
-			    $uwp_forms = new UsersWP_Forms();
-			    $redirect_to = $uwp_forms->get_login_redirect_url( $data, false );
-            }
+			// Encode brackets so the URL can not run other shortcodes, and apostrophes so esc_attr() does not change the URL.
+			$redirect_to = str_replace( array( '[', ']', "'" ), array( '%5B', '%5D', '%27' ), $redirect_to );
 
-		    ob_start();
-		    echo do_shortcode('[uwp_social type="" redirect_to="'.$redirect_to.'"]');
-		    echo ob_get_clean();
-        }
-    }
+			ob_start();
+			echo do_shortcode( '[uwp_social type="register" form_id="' . esc_attr( $form_id ) . '" redirect_to="' . esc_attr( $redirect_to ) . '"]' );
+			echo ob_get_clean();
+		} else {
+			$data = array();
+			$redirect_page_id = uwp_get_option( 'login_redirect_to' );
+			if ( !isset( $_REQUEST['redirect_to'] ) && isset( $redirect_page_id ) && (int) $redirect_page_id == - 1 && wp_get_referer() ) {
+				$redirect_to = esc_url( wp_get_referer() );
+			} else {
+				$uwp_forms = new UsersWP_Forms();
+				$redirect_to = $uwp_forms->get_login_redirect_url( $data, false );
+			}
+
+			// Encode brackets so the URL can not run other shortcodes, and apostrophes so esc_attr() does not change the URL.
+			$redirect_to = str_replace( array( '[', ']', "'" ), array( '%5B', '%5D', '%27' ), $redirect_to );
+
+			ob_start();
+			echo do_shortcode( '[uwp_social type="" redirect_to="' . esc_attr( $redirect_to ) . '"]' );
+			echo ob_get_clean();
+		}
+	}
 
     public function delete_user_row($user_id) {
         if (!$user_id) {

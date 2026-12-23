@@ -40,6 +40,13 @@ if ( isset($settings[ 'uwp_uninstall_social_data' ]) && 1 == $settings[ 'uwp_uni
         'uwp_social_twitter_callback',
         'uwp_social_twitter_pick_username',
         'uwp_social_twitter_pick_email',
+        'uwp_social_twitter_id',
+        'enable_uwp_social_linkedinopenid',
+        'uwp_social_linkedinopenid_key',
+        'uwp_social_linkedinopenid_secret',
+        'uwp_social_linkedinopenid_callback',
+        'uwp_social_linkedinopenid_pick_username',
+        'uwp_social_linkedinopenid_pick_email',
         'enable_uwp_social_linkedin',
         'uwp_social_linkedin_key',
         'uwp_social_linkedin_secret',
@@ -71,6 +78,9 @@ if ( isset($settings[ 'uwp_uninstall_social_data' ]) && 1 == $settings[ 'uwp_uni
 
     update_option('uwp_settings', $settings);
 
-    $tbl_social = $wpdb->prefix . "uwp_social_profiles";
+    $tbl_social = $wpdb->base_prefix . "uwp_social_profiles";
     $wpdb->query( "DROP TABLE IF EXISTS ".$tbl_social );
+
+    delete_option( 'uwp_social_db_version' );
+    delete_option( 'uwp-social-authuri-notice-dismissed' );
 }

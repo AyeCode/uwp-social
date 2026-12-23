@@ -167,7 +167,8 @@ class UsersWP_Social {
 				return $form_id;
 			}, 10);
 
-			$redirect_to = str_replace( array( '[', ']' ), array( '%5B', '%5D' ), $redirect_to );
+			// Encode brackets so the URL can not run other shortcodes, and apostrophes so esc_attr() does not change the URL.
+			$redirect_to = str_replace( array( '[', ']', "'" ), array( '%5B', '%5D', '%27' ), $redirect_to );
 
 			ob_start();
 			echo do_shortcode( '[uwp_social type="register" form_id="' . esc_attr( $form_id ) . '" redirect_to="' . esc_attr( $redirect_to ) . '"]' );
@@ -182,7 +183,8 @@ class UsersWP_Social {
 				$redirect_to = $uwp_forms->get_login_redirect_url( $data, false );
 			}
 
-			$redirect_to = str_replace( array( '[', ']' ), array( '%5B', '%5D' ), $redirect_to );
+			// Encode brackets so the URL can not run other shortcodes, and apostrophes so esc_attr() does not change the URL.
+			$redirect_to = str_replace( array( '[', ']', "'" ), array( '%5B', '%5D', '%27' ), $redirect_to );
 
 			ob_start();
 			echo do_shortcode( '[uwp_social type="" redirect_to="' . esc_attr( $redirect_to ) . '"]' );

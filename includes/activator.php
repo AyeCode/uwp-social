@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 /**
  * Fired during plugin activation.
  *
@@ -9,23 +13,23 @@
  * @subpackage uwp_social/includes
  * @author     GeoDirectory Team <info@wpgeodirectory.com>
  */
-class UWP_Social_Activator
-{
+class UWP_Social_Activator {
 
     /**
      * @since    1.0.0
      */
-    public static function activate()
-    {
+    public static function activate() {
         self::create_tables();
+
+        // Init has already run, so add the callback rule here or it would be missing until the next flush.
+        add_rewrite_rule( '^uwphauth/([^/]*)/?', 'index.php?hauth_done=1&provider=$matches[1]', 'top' );
         flush_rewrite_rules();
 
         // Set activation redirect flag
         set_transient( '_uwp_social_activation_redirect', true, 30 );
     }
 
-    public static function create_tables()
-    {
+    public static function create_tables() {
         global $wpdb;
 
         $table_name = $wpdb->base_prefix . 'uwp_social_profiles';
@@ -33,9 +37,9 @@ class UWP_Social_Activator
         $wpdb->hide_errors();
 
         $collate = '';
-        if ($wpdb->has_cap('collation')) {
-            if (!empty($wpdb->charset)) $collate = "DEFAULT CHARACTER SET $wpdb->charset";
-            if (!empty($wpdb->collate)) $collate .= " COLLATE $wpdb->collate";
+        if ( $wpdb->has_cap( 'collation' ) ) {
+            if ( ! empty( $wpdb->charset ) ) $collate = "DEFAULT CHARACTER SET $wpdb->charset";
+            if ( ! empty( $wpdb->collate ) ) $collate .= " COLLATE $wpdb->collate";
         }
 
 

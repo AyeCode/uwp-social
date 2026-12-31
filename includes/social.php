@@ -49,6 +49,12 @@ function uwp_social_authenticate_process() {
 		die();
 	}
 
+	// Never pass a provider the site has not enabled to Hybridauth.
+	if ( ! uwp_social_is_provider_enabled( $provider ) ) {
+		echo uwp_social_render_error( new Exception( __( "Unknown or disabled provider.", 'uwp-social' ), 3 ) );
+		die();
+	}
+
 	if ( ! isset( $_REQUEST["uwp_redirect_to_provider"] ) ) {
 		do_action( 'uwp_clear_user_php_session' );
 
@@ -69,7 +75,7 @@ function uwp_social_authenticate_process() {
 		uwp_set_provider_config_in_session_storage( $provider, $config );
 		$adapter = $hybridauth->authenticate( $provider );
 	} // if hybridauth fails to authenticate the user, then we display an error message
-	catch ( Exception $e ) {
+	catch ( Throwable $e ) {
 		echo uwp_social_render_error( $e, $config, $provider, $adapter );
 		die();
 	}
@@ -114,10 +120,7 @@ function uwp_social_authenticated_process() {
 	$hybridauth_user_profile = ''; // hybriauth user profile
 
 	// provider is enabled?
-	$provider_key = strtolower( $provider );
-	$enable       = uwp_get_option( 'enable_uwp_social_' . $provider_key, "0" );
-
-	if ( $enable != "1" ) {
+	if ( ! uwp_social_is_provider_enabled( $provider ) ) {
 		$e = new Exception( __( "Unknown or disabled provider.", 'uwp-social' ), 3 );
 		echo uwp_social_render_error( $e );
 		die();
@@ -181,6 +184,11 @@ function uwp_social_authenticated_process() {
 
 	$wp_user = get_userdata( $user_id );
 
+	if ( ! $wp_user ) {
+		echo uwp_social_render_notice( array( 'message' => __( "Invalid session data. Please try again.", 'uwp-social' ) ) );
+		die();
+	}
+
 	// store user profile
 	uwp_social_update_user_data( $is_new_user, $user_id, $provider, $adapter, $hybridauth_user_profile, $wp_user );
 
@@ -218,7 +226,7 @@ function uwp_social_get_provider_adapter( $provider_id ) {
 	try {
 		$hybridauth = new Hybridauth\Hybridauth( $config );
 		$adapter    = $hybridauth->getAdapter( $provider_id );
-	} catch ( Exception $e ) {
+	} catch ( Throwable $e ) {
 		echo uwp_social_render_error( $e, $config, $provider_id, $adapter );
 		die();
 	}
@@ -287,14 +295,21 @@ function uwp_social_get_user_data( $provider, $redirect_to ) {
 	if ( ! empty( $_SESSION['uwp_social']['uwp::userprofile'] ) && '' !== $profile_provider && strtolower( $provider ) === $profile_provider ) {
 		$hybridauth_user_profile = json_decode( $_SESSION['uwp_social']['uwp::userprofile'] );
 	} else {
-		$hybridauth_user_profile                             = uwp_request_user_social_profile( $provider );
+		$hybridauth_user_profile = uwp_request_user_social_profile( $provider );
+
+		// must be error template, do not cache it
+		if ( is_string( $hybridauth_user_profile ) ) {
+			echo $hybridauth_user_profile;
+			die();
+		}
+
 		$_SESSION['uwp_social']['uwp::userprofile']          = json_encode( $hybridauth_user_profile );
 		$_SESSION['uwp_social']['uwp::userprofile:provider'] = strtolower( $provider );
 	}
 
-	// must be error template
-	if ( is_string( $hybridauth_user_profile ) ) {
-		echo $hybridauth_user_profile;
+	if ( ! is_object( $hybridauth_user_profile ) ) {
+		do_action( 'uwp_clear_user_php_session' );
+		echo uwp_social_render_notice( array( 'message' => __( "Invalid session data. Please try again.", 'uwp-social' ) ) );
 		die();
 	}
 
@@ -532,7 +547,7 @@ function uwp_social_create_wp_user( $provider, $hybridauth_user_profile, $reques
     $user_id = apply_filters( 'uwp_social_delegate_wp_insert_user', $user_id, $provider, $hybridauth_user_profile );
 
     // do not continue without user_id
-    if ( ! $user_id || ! is_integer( $user_id ) ) {
+    if ( ! $user_id || ! is_int( $user_id ) ) {
         if ( is_wp_error( $user_id ) ) {
             return uwp_social_render_notice( array('message' => __( "An error occurred while creating a new user: ", 'uwp-social' ) . wp_strip_all_tags( $user_id->get_error_message() )) );
         }
@@ -582,13 +597,10 @@ function uwp_request_user_social_profile( $provider ) {
 		} // if user not connected to provider (ie: session lost, url forged)
 		else {
 			return uwp_social_render_notice( array('message' => sprintf( __( "Sorry, we couldn't connect you with <b>%s</b>. <a href=\"%s\">Please try again</a>.", 'uwp-social' ), esc_html( $provider ), esc_url( site_url( 'wp-login.php', 'login_post' ) ) )) );
-	 
 		}
 	} // if things doesn't go as expected, we display the appropriate error message
-	catch ( Exception $e ) {
-		return array(
-			uwp_social_render_error( $e, $config, $provider, $adapter )
-		);
+	catch ( Throwable $e ) {
+		return uwp_social_render_error( $e, $config, $provider, $adapter );
 	}
 
 	return $hybridauth_user_profile;
@@ -607,18 +619,21 @@ function uwp_social_update_user_data( $is_new_user, $user_id, $provider, $adapte
 function uwp_social_authenticate_user( $user_id, $provider, $redirect_to, $adapter, $hybridauth_user_profile, $wp_user ) {
 	do_action( "uwp_social_authenticate_user_start", $user_id, $provider, $redirect_to, $adapter, $hybridauth_user_profile, $wp_user );
 
+	// Accounts waiting for approval must not get in, also when the review was required by the normal register form.
+	$requires_moderation = 1 == uwp_get_option( 'uwp_social_require_moderation' ) || defined( 'UWP_MOD_VERSION' );
+
 	// update some fields in usermeta for the current user
 	update_user_meta( $user_id, 'uwp_current_provider', sanitize_text_field( $provider ) );
 
 	$allow_profile_image = apply_filters( 'uwp_social_enable_avatar_update', true );
 	$avatar_thumb        = uwp_get_usermeta( $user_id, 'avatar_thumb', '' );
 
-	if ( $hybridauth_user_profile->photoURL && $allow_profile_image && empty( $avatar_thumb ) ) {
+	if ( ! empty( $hybridauth_user_profile->photoURL ) && $allow_profile_image && empty( $avatar_thumb ) ) {
 		uwp_update_usermeta( $user_id, 'avatar_thumb', esc_url( $hybridauth_user_profile->photoURL ) );
 		update_user_meta( $user_id, 'uwp_social_user_image', esc_url( $hybridauth_user_profile->photoURL ) );
 	}
 
-	if ( 1 == uwp_get_option( 'uwp_social_require_moderation' ) && 1 == get_user_meta( $user_id, 'uwp_mod', true ) ) {
+	if ( $requires_moderation && '1' === (string) get_user_meta( $user_id, 'uwp_mod', true ) ) {
 		echo uwp_social_render_notice( array('message' => __( "Your account is under moderation. We will email you once its approved.", 'uwp-social' )) );
 		die();
 	}
@@ -660,11 +675,16 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 	$hybridauth_user_login          = isset( $hybridauth_user_profile->displayName ) ? sanitize_user( $hybridauth_user_profile->displayName, true ) : '';
 	$hybridauth_user_avatar         = isset( $hybridauth_user_profile->photoURL ) ? esc_url( $hybridauth_user_profile->photoURL ) : '';
 
-	$hybridauth_user_login = trim( str_replace( array( ' ', '.' ), '_', $hybridauth_user_login ) );
-	$hybridauth_user_login = trim( str_replace( '__', '_', $hybridauth_user_login ) );
+	$hybridauth_user_login = str_replace( array( ' ', '.' ), '_', $hybridauth_user_login );
+	$hybridauth_user_login = mb_substr( str_replace( '__', '_', $hybridauth_user_login ), 0, 50 );
 
-	$requested_user_email = isset( $_REQUEST["user_email"] ) ? sanitize_email( $_REQUEST["user_email"] ) : $hybridauth_user_email_verified;
-	$requested_user_login = isset( $_REQUEST["user_login"] ) ? sanitize_user( $_REQUEST["user_login"] ) : $hybridauth_user_login;
+	$linking_enabled = apply_filters( 'uwp_social_linking_enabled', true, $provider );
+	$require_email   = apply_filters( 'uwp_social_require_email', false, $provider );
+	$change_username = apply_filters( 'uwp_social_change_username', false, $provider );
+
+	// Only accept these from the visitor when the site asks for them. Otherwise they would skip the validation below.
+	$requested_user_email = $require_email && isset( $_REQUEST["user_email"] ) && is_string( $_REQUEST["user_email"] ) ? sanitize_email( wp_unslash( $_REQUEST["user_email"] ) ) : $hybridauth_user_email_verified;
+	$requested_user_login = $change_username && isset( $_REQUEST["user_login"] ) && is_string( $_REQUEST["user_login"] ) ? sanitize_user( wp_unslash( $_REQUEST["user_login"] ) ) : $hybridauth_user_login;
 
 	$requested_user_email = apply_filters( 'uwp_new_users_gateway_alter_requested_email', $requested_user_email );
 	$requested_user_login = apply_filters( 'uwp_new_users_gateway_alter_requested_login', $requested_user_login );
@@ -680,26 +700,28 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 	$profile_completion        = false;
 	$profile_completion_errors = array();
 
-	$linking_enabled = apply_filters( 'uwp_social_linking_enabled', true, $provider );
-	$require_email   = apply_filters( 'uwp_social_require_email', false, $provider );
-	$change_username = apply_filters( 'uwp_social_change_username', false, $provider );
+	// The forms must come from the visitor's own session, or another site could link a login to an account of its choice.
+	if ( ( isset( $_REQUEST["account_linking"] ) || isset( $_REQUEST["profile_completion"] ) ) && ! uwp_social_verify_form_token() ) {
+		echo uwp_social_render_notice( array( 'message' => __( "Security verification failed. Please try again.", 'uwp-social' ) ) );
+		die();
+	}
 
 	if ( isset( $_REQUEST["account_linking"] ) ) {
 		if ( ! $linking_enabled ) {
-			return uwp_social_render_notice( array('message' => __( "Linking is not enabled. Please check the social login add on settings.", 'uwp-social' )) );
+			echo uwp_social_render_notice( array('message' => __( "Linking is not enabled. Please check the social login add on settings.", 'uwp-social' )) );
+			die();
 		}
 
 		$account_linking = true;
 
-		$username = isset( $_REQUEST["user_login"] ) ? sanitize_user( $_REQUEST["user_login"] ) : '';
-		$password = isset( $_REQUEST["user_password"] ) ? trim( $_REQUEST["user_password"] ) : '';
+		$username = isset( $_POST["user_login"] ) && is_string( $_POST["user_login"] ) ? sanitize_user( wp_unslash( $_POST["user_login"] ) ) : '';
+		$password = isset( $_POST["user_password"] ) && is_string( $_POST["user_password"] ) ? $_POST["user_password"] : ''; // same as wp_signon(), not unslashed
 
 		// http://codex.wordpress.org/Function_Reference/wp_authenticate
 		$user = wp_authenticate( $username, $password );
 
 		// WP_Error object?
 		if ( is_wp_error( $user ) ) {
-			uwp_error_log('Invalid username or incorrect password. Data:'. print_r($_REQUEST));
 			// we give no useful hint.
 			$account_linking_errors[] =
 				sprintf(
@@ -743,7 +765,7 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 
 				$illegal_names = apply_filters( 'uwp_new_users_gateway_alter_illegal_names', $illegal_names );
 
-				if ( ! validate_username( $requested_user_login ) || in_array( $requested_user_login, $illegal_names ) == true ) {
+				if ( ! validate_username( $requested_user_login ) || in_array( strtolower( $requested_user_login ), $illegal_names ) ) {
 					$profile_completion_errors[] = __( '<strong>ERROR</strong>: That username is not allowed.', 'uwp-social' );
 				}
 
@@ -762,7 +784,6 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 					$profile_completion_errors[] = __( '<strong>ERROR</strong>: Sorry, that username already exists!', 'uwp-social' );
 				}
 			}
-			uwp_error_log('Profile completion errors. Data:'. print_r($profile_completion_errors), true);
 			$profile_completion_errors = apply_filters( 'uwp_new_users_gateway_alter_profile_completion_errors', $profile_completion_errors );
 
 			if ( ! $profile_completion_errors ) {
@@ -799,7 +820,14 @@ function uwp_social_new_users_gateway( $provider, $redirect_to, $hybridauth_user
 
 function uwp_social_account_linking( $shall_pass, $args ) {
 	if ( $shall_pass == false && ! empty( $args ) ) {
+		ob_start();
 		uwp_get_template( "linking.php", $args, '', UWP_SOCIAL_PATH . 'templates' );
+		$html = ob_get_clean();
+
+		// Added here so that theme copies of the template have it too.
+		$token = '<input type="hidden" name="uwp_social_token" value="' . esc_attr( uwp_social_get_form_token() ) . '">';
+
+		echo str_ireplace( '</form>', $token . '</form>', $html );
 		die();
 	}
 }
@@ -843,17 +871,18 @@ function uwp_social_render_error( $e, $config = null, $provider = null, $adapter
 	$message = __( "Unspecified error!", 'uwp-social' );
 
 	if ( is_string( $e ) ) {
-		$message  = $e;
+		$code     = 0;
 		$apierror = $e;
 	} else {
-		$apierror = substr( $e->getMessage(), 0, 1045 );
+		$code     = $e->getCode();
+		$apierror = $e instanceof Exception ? substr( $e->getMessage(), 0, 1045 ) : ''; // do not show PHP errors to visitors
 	}
 
-	$provider_name = uwp_social_get_provider_name_by_id( $provider );
+	$provider_name = esc_html( (string) uwp_social_get_provider_name_by_id( $provider ) );
 
-	switch ( $e->getCode() ) {
+	switch ( $code ) {
 		case 0 :
-			! empty( $apierror ) ? $message = $apierror : $message = __( "Unspecified error.", 'uwp-social' );
+			! empty( $apierror ) ? $message = esc_html( $apierror ) : $message = __( "Unspecified error.", 'uwp-social' );
 			break;
 		case 1 :
 			$message = __( "UsersWP Social Login is not properly configured.", 'uwp-social' );
@@ -884,12 +913,17 @@ function uwp_social_render_error( $e, $config = null, $provider = null, $adapter
 
 	$message = apply_filters('uwp_social_error_messages', $message, $e, $config, $provider, $adapter);
 
-    uwp_error_log($message.'Data:'. print_r($e, true));
+	// Do not log the whole exception, its trace holds the app secret and tokens.
+	uwp_error_log( 'UsersWP Social Login: ' . ( is_string( $e ) ? $e : get_class( $e ) . ' (' . $e->getCode() . '): ' . $e->getMessage() ) );
 
 	if ( ! empty( $provider ) ) {
-		$config     = uwp_social_build_provider_config( $provider );
-		$hybridauth = new Hybridauth\Hybridauth( $config );
-		$hybridauth->disconnectAllAdapters();
+		try {
+			$config     = uwp_social_build_provider_config( $provider );
+			$hybridauth = new Hybridauth\Hybridauth( $config );
+			$hybridauth->disconnectAllAdapters();
+		} catch ( Throwable $disconnect_error ) {
+			uwp_error_log( 'UsersWP Social Login: ' . $disconnect_error->getMessage() );
+		}
 	}
 
 	return uwp_social_render_error_page( array('message' => $message) );
@@ -919,18 +953,14 @@ function uwp_social_change_username_value( $value, $provider ) {
 
 function uwp_set_provider_config_in_session_storage( $provider, $config ) {
 	$provider = strtolower( $provider );
-	if ( ! session_id() ) {
-		session_start();
-	}
+	uwp_social_start_session();
 	$_SESSION['uwp_social']['uwp:provider']                   = $provider;
 	$_SESSION['uwp_social'][ 'uwp:' . $provider . ':config' ] = (array) $config;
 }
 
 function uwp_get_provider_config_from_session_storage( $provider ) {
 	$provider = strtolower( $provider );
-	if ( ! session_id() ) {
-		session_start();
-	}
+	uwp_social_start_session();
 	if ( isset( $_SESSION['uwp_social'][ 'uwp:' . $provider . ':config' ] ) ) {
 		return (array) $_SESSION['uwp_social'][ 'uwp:' . $provider . ':config' ];
 	}
@@ -942,9 +972,7 @@ function uwp_social_check_auth_done() {
 	if ( 1 == get_query_var( 'hauth_done' ) && ! empty( get_query_var( 'provider' ) ) ) {
 
 		$provider_id = get_query_var( 'provider' );
-		if ( ! session_id() ) {
-			session_start();
-		}
+		uwp_social_start_session();
 		if ( ! $provider_id && isset( $_SESSION['uwp_social']['uwp:provider'] ) ) {
 			$provider_id = $_SESSION['uwp_social']['uwp:provider'];
 		}
@@ -955,7 +983,7 @@ function uwp_social_check_auth_done() {
 
 		$config = uwp_get_provider_config_from_session_storage( $provider_id );
 
-		if ( ! $config ) {
+		if ( ! $config || ! uwp_social_is_provider_enabled( $provider_id ) ) {
 			return;
 		}
 
@@ -972,8 +1000,13 @@ function uwp_social_check_auth_done() {
 
 			$adapter = $hybridauth->authenticate( $provider_id );
 
+			// The session is now signed in with the provider, do not keep an id that was known before.
+			if ( session_id() && ! headers_sent() ) {
+				session_regenerate_id( true );
+			}
+
 			Hybridauth\HttpClient\Util::redirect( $callback_url );
-		} catch ( Exception $e ) {
+		} catch ( Throwable $e ) {
 			echo uwp_social_render_error( $e, $config, $provider_id, $adapter );
 			die();
 		}

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 $provider          = isset( $args['provider'] ) ? $args['provider'] : '';
 $redirect_to       = isset( $args['redirect_to'] ) ? $args['redirect_to'] : '';
 $authenticated_url = isset( $args['authenticated_url'] ) ? $args['authenticated_url'] : '';
@@ -61,7 +65,7 @@ $authenticated_url = isset( $args['authenticated_url'] ) ? $args['authenticated_
             </tr>
         </table>
 
-        <form name="loginform" method="post" action="<?php echo esc_attr( $authenticated_url ); ?>">
+        <form name="loginform" method="post" action="<?php echo esc_url( $authenticated_url ); ?>">
             <input type="hidden" id="redirect_to" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>">
             <input type="hidden" id="provider" name="provider" value="<?php echo esc_attr( $provider ); ?>">
             <input type="hidden" id="action" name="action" value="uwp_social_authenticated">

@@ -47,6 +47,7 @@ class UsersWP_Social {
         if(is_admin()){
             add_action( 'admin_init', array( $this, 'activation_redirect' ) );
             add_action('admin_init', array($this, 'automatic_upgrade'));
+            add_action( 'wp_ajax_uwp_social_dismiss_authuri_notice', array( $this, 'dismiss_notice' ) );
             add_filter( 'uwp_get_settings_pages', array( $this, 'get_settings_pages' ), 10, 1 );
         }
 
@@ -104,11 +105,9 @@ class UsersWP_Social {
             update_option( 'uwp_social_db_version', UWP_SOCIAL_VERSION );
         }
 
-        if( version_compare( $uwp_social_version, '1.0.9', '<=' ) && empty( get_option( 'uwp-social-authuri-notice-dismissed' ) ) ) {
+        if( version_compare( (string) $uwp_social_version, '1.0.9', '<=' ) && empty( get_option( 'uwp-social-authuri-notice-dismissed' ) ) ) {
             add_action('admin_notices', array($this, 'admin_notices'));
             add_action('admin_footer', array($this, 'admin_footer_js'));
-            add_action('wp_ajax_nopriv_uwp_social_dismiss_authuri_notice', array($this, 'dismiss_notice'));
-            add_action('wp_ajax_uwp_social_dismiss_authuri_notice', array($this, 'dismiss_notice'));
         }
     }
 
@@ -239,7 +238,8 @@ class UsersWP_Social {
             jQuery.ajax({
                 url: ajaxurl,
                     data: {
-                    action: 'uwp_social_dismiss_authuri_notice'
+                    action: 'uwp_social_dismiss_authuri_notice',
+                    _ajax_nonce: '<?php echo esc_js( wp_create_nonce( 'uwp-social-dismiss-authuri-notice' ) ); ?>'
                 }
             });
 
@@ -249,6 +249,12 @@ class UsersWP_Social {
     }
 
     public function dismiss_notice(){
+        check_ajax_referer( 'uwp-social-dismiss-authuri-notice' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( -1, 403 );
+        }
+
         update_option( 'uwp-social-authuri-notice-dismissed', 1 );
         wp_die(1);
     }
@@ -317,6 +323,8 @@ class UsersWP_Social {
                 $fields = get_register_form_fields($form_id);
                 $excluded = uwp_get_excluded_fields();
 
+                $required_fields = array();
+
                 if ( ! empty( $fields ) ) {
                     foreach ( $fields as $field ) {
                         if (!in_array( $field->htmlvar_name, $excluded ) && isset($field->is_required) && $field->is_required == '1') {
@@ -325,9 +333,13 @@ class UsersWP_Social {
                     }
 
                     if(!$this->user_has_completed_required_fields($user->ID, $required_fields)){
-                        set_transient('uwp_social_profile_incomplete_' . $user->ID, true, HOUR_IN_SECONDS);
                         $account_url = uwp_get_account_page_url();
-                        wp_safe_redirect($account_url);
+
+                        if ( $account_url ) {
+                            set_transient('uwp_social_profile_incomplete_' . $user->ID, true, HOUR_IN_SECONDS);
+                            wp_safe_redirect($account_url);
+                            exit;
+                        }
                     }
                 }
             }
@@ -349,11 +361,12 @@ class UsersWP_Social {
         $user_registered = get_user_meta($user_id, 'user_registered', true);
         if (empty($user_registered)) {
             $user = get_user_by('ID', $user_id);
-            $user_registered = $user->user_registered;
+            $user_registered = $user ? $user->user_registered : '';
         }
 
-        $registration_time = strtotime($user_registered);
-        $current_time = current_time('timestamp');
+        // user_registered is stored in UTC
+        $registration_time = strtotime( $user_registered . ' UTC' );
+        $current_time = time();
 
         // If user registered within last 5 minutes, likely a social login
         if (($current_time - $registration_time) < 300) {
@@ -455,9 +468,7 @@ class UsersWP_Social {
             $provider = isset( $_REQUEST['provider'] ) ? sanitize_text_field( $_REQUEST['provider'] ) : '';
             
             if ( ! empty( $form_id ) && ! empty( $provider ) ) {
-                if ( ! session_id() ) {
-                    session_start();
-                }
+                uwp_social_start_session();
                 $_SESSION['uwp_social']['uwp_register_form_id'] = $form_id;
             }
         }
@@ -476,9 +487,7 @@ class UsersWP_Social {
             return absint( $_REQUEST['uwp_register_form_id'] );
         }
 
-        if ( ! session_id() ) {
-            session_start();
-        }
+        uwp_social_start_session();
 
         if ( isset( $_SESSION['uwp_social']['uwp_register_form_id'] ) ) {
             $form_id = absint( $_SESSION['uwp_social']['uwp_register_form_id'] );

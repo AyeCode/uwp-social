@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
 
 class UWP_Social_Login_Widget extends WP_Super_Duper {
 
@@ -74,7 +77,7 @@ class UWP_Social_Login_Widget extends WP_Super_Duper {
 
         echo '<div class="uwp_widgets uwp_widget_social_login">';
 
-	    $design_style = !empty($args['design_style']) ? esc_attr($args['design_style']) : uwp_get_option("design_style",'bootstrap');
+	    $design_style = !empty($args['design_style']) ? sanitize_key($args['design_style']) : uwp_get_option("design_style",'bootstrap');
 	    $template = $design_style ? $design_style."/social.php" : "social.php";
 
 	    uwp_get_template($template, $args, '', UWP_SOCIAL_PATH.'templates');

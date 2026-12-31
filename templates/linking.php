@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 $provider_name             = uwp_social_get_provider_name_by_id( $args["provider"] );
 $provider                  = sanitize_text_field( $args["provider"] );
 $account_linking_errors    = isset($args['account_linking_errors']) ? $args['account_linking_errors'] : '';
@@ -19,39 +23,34 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo get_bloginfo( 'name' ); ?></title>
+    <title><?php echo esc_html( get_bloginfo( 'name' ) ); ?></title>
     <style type="text/css">
         html, body {
             height: 100%;
             margin: 0;
             padding: 0;
         }
-
         body {
             background: none repeat scroll 0 0 #f1f1f1;
             font-size: 14px;
             color: #444;
             font-family: "Open Sans", sans-serif;
         }
-
         hr {
             border-color: #eeeeee;
             border-style: none none solid;
             border-width: 0 0 1px;
             margin: 2px 0 0;
         }
-
         h4 {
             font-size: 14px;
             margin-bottom: 10px;
         }
-
         #login {
             width: 616px;
             margin: auto;
             padding: 114px 0 0;
         }
-
         #login-panel {
             background: none repeat scroll 0 0 #fff;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.13);
@@ -63,7 +62,6 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             text-align: center;
             width: 100%;
         }
-
         #avatar {
             margin-left: -76px;
             top: -80px;
@@ -71,7 +69,6 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             padding: 4px;
             position: absolute;
         }
-
         #avatar img {
             background: none repeat scroll 0 0 #fff;
             border: 3px solid #f1f1f1;
@@ -80,12 +77,10 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             height: 145px;
             width: 145px;
         }
-
         #welcome {
             height: 55px;
             margin: 15px 20px 35px;
         }
-
         .button-primary {
             background-color: #21759b;
             background-image: linear-gradient(to bottom, #2a95c5, #21759b);
@@ -108,7 +103,6 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             text-shadow: 0 1px 0 rgba(0, 0, 0, 0.1);
             white-space: nowrap;
         }
-
         .button-primary.focus, .button-primary:hover {
             background: #1e8cbe;
             border-color: #0074a2;
@@ -116,8 +110,7 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             box-shadow: inset 0 1px 0 rgba(120, 200, 230, .6);
             color: #fff
         }
-
-        input[type="text"] {
+        input[type="text"], input[type="password"] {
             border: 1px solid #e5e5e5;
             box-shadow: 1px 1px 2px rgba(200, 200, 200, 0.2) inset;
             color: #555;
@@ -131,17 +124,14 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             padding: 3px;
             width: 100%;
         }
-
-        input[type="text"]:focus {
+        input[type="text"]:focus, input[type="password"]:focus {
             border-color: #5b9dd9;
             -webkit-box-shadow: 0 0 2px rgba(30, 140, 190, .8);
             box-shadow: 0 0 2px rgba(30, 140, 190, .8)
         }
-
         input[type="submit"] {
             float: right;
         }
-
         label {
             color: #777;
             font-size: 14px;
@@ -149,25 +139,20 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             vertical-align: middle;
             text-align: left;
         }
-
         table {
             width: 355px;
             margin-left: auto;
             margin-right: auto;
         }
-
         #mapping-options {
             width: 555px;
         }
-
         #mapping-authenticate {
             display: none;
         }
-
         #mapping-complete-info {
             display: none;
         }
-
         .error {
             display: none;
             background-color: #fff;
@@ -177,75 +162,39 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             padding: 12px;
             text-align: left;
         }
-
         .back-to-options {
             float: left;
             margin: 7px 0px;
         }
-
         .back-to-home {
             font-size: 12px;
             margin-top: -18px;
         }
-
         .back-to-home a {
             color: #999;
             text-decoration: none;
         }
-
-        <?php
-            if( $linking_enabled )
-            {
-                ?>
+        <?php if ( $account_linking ) { ?>
         #login {
             width: 400px;
         }
-
-        #welcome, #mapping-options, #errors-account-linking, #mapping-complete-info {
-            display: none;
-        }
-
-        #errors-profile-completion, #mapping-complete-info {
-            display: block;
-        }
-
-        <?php
-    }
-    elseif( $account_linking )
-    {
-        ?>
-        #login {
-            width: 400px;
-        }
-
         #welcome, #mapping-options, #errors-profile-completion, #mapping-complete-info {
             display: none;
         }
-
         #errors-account-linking, #mapping-authenticate {
             display: block;
         }
-
-        <?php
-    }
-    elseif( $profile_completion )
-    {
-        ?>
+        <?php } else if ( $profile_completion || $linking_enabled ) { ?>
         #login {
             width: 400px;
         }
-
         #welcome, #mapping-options, #errors-account-linking, #mapping-complete-info {
             display: none;
         }
-
         #errors-profile-completion, #mapping-complete-info {
             display: block;
         }
-
-        <?php
-    }
-?>
+        <?php } ?>
     </style>
     <script>
         // good old time
@@ -309,8 +258,8 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
         </div>
 
         <div id="welcome">
-            <b><?php printf( __( "Hi %s", 'uwp-social' ), htmlentities( $hybridauth_user_profile->displayName ) ); ?></b>
-            <p><?php printf( __( "You're now signed in with your %s account but you are still one step away of getting into our website.", 'uwp-social' ), $provider ); ?></p>
+            <b><?php printf( __( "Hi %s", 'uwp-social' ), esc_html( isset( $hybridauth_user_profile->displayName ) ? $hybridauth_user_profile->displayName : '' ) ); ?></b>
+            <p><?php printf( __( "You're now signed in with your %s account but you are still one step away of getting into our website.", 'uwp-social' ), esc_html( $provider_name ) ); ?></p>
             <hr/>
         </div>
 
@@ -319,30 +268,30 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
                 <?php if ( $linking_enabled ): ?>
                     <td valign="top" width="50%" style="text-align:center;">
                         <h4><?php _e( "Already have an account", 'uwp-social' ); ?>?</h4>
-                        <p style="font-size: 12px;"><?php printf( __( "Link your existing account on our website to your %s ID.", 'uwp-social' ), $provider ); ?></p>
+                        <p style="font-size: 12px;"><?php printf( __( "Link your existing account on our website to your %s ID.", 'uwp-social' ), esc_html( $provider_name ) ); ?></p>
                     </td>
                 <?php endif; ?>
 
                 <td valign="top" width="50%" style="text-align:center;">
                     <h4><?php _e( "New to our website", 'uwp-social' ); ?>?</h4>
-                    <p style="font-size: 12px;"><?php printf( __( "Create a new account and it will be associated with your %s ID.", 'uwp-social' ), $provider ); ?></p>
+                    <p style="font-size: 12px;"><?php printf( __( "Create a new account and it will be associated with your %s ID.", 'uwp-social' ), esc_html( $provider_name ) ); ?></p>
                 </td>
             </tr>
 
             <tr>
                 <?php if ( $linking_enabled ): ?>
                     <td valign="top" width="50%" style="text-align:center;">
-                        <input type="button" value="<?php echo __( "Link my account", 'uwp-social' ); ?>"
+                        <input type="button" value="<?php echo esc_attr__( "Link my account", 'uwp-social' ); ?>"
                                class="button-primary" onclick="display_mapping_authenticate();">
                     </td>
                 <?php endif; ?>
 
                 <td valign="top" width="50%" style="text-align:center;">
                     <?php if ( $require_email != 1 && $change_username != 1 ): ?>
-                        <input type="button" value="<?php echo __( "Create a new account", 'uwp-social' ); ?>"
+                        <input type="button" value="<?php echo esc_attr__( "Create a new account", 'uwp-social' ); ?>"
                                class="button-primary" onclick="document.getElementById('info-form').submit();">
                     <?php else : ?>
-                        <input type="button" value="<?php echo __( "Create a new account", 'uwp-social' ); ?>"
+                        <input type="button" value="<?php echo esc_attr__( "Create a new account", 'uwp-social' ); ?>"
                                class="button-primary" onclick="display_mapping_complete_info();">
                     <?php endif; ?>
                 </td>
@@ -354,7 +303,7 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             echo '<div id="errors-account-linking" class="error">';
 
             foreach ( $account_linking_errors as $error ) {
-                ?><p><?php echo $error; ?></p><?php
+                ?><p><?php echo wp_kses_post( $error ); ?></p><?php
             }
 
             echo '</div>';
@@ -364,20 +313,20 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
             echo '<div id="errors-profile-completion" class="error">';
 
             foreach ( $profile_completion_errors as $error ) {
-                ?><p><?php echo $error; ?></p><?php
+                ?><p><?php echo wp_kses_post( $error ); ?></p><?php
             }
 
             echo '</div>';
         }
         ?>
 
-        <form method="post" action="<?php echo site_url( 'wp-login.php', 'login_post' ); ?>" id="link-form">
+        <form method="post" action="<?php echo esc_url( site_url( 'wp-login.php', 'login_post' ) ); ?>" id="link-form">
             <table id="mapping-authenticate" border="0">
                 <tr>
                     <td valign="top" width="50%" style="text-align:center;">
                         <h4><?php _e( "Already have an account", 'uwp-social' ); ?>?</h4>
 
-                        <p><?php printf( __( "Please enter your username and password of your existing account on our website. Once verified, it will linked to your %s ID", 'uwp-social' ), ucfirst( $provider ) ); ?>
+                        <p><?php printf( __( "Please enter your username and password of your existing account on our website. Once verified, it will linked to your %s ID", 'uwp-social' ), esc_html( $provider_name ) ); ?>
                             .</p>
                     </td>
                 </tr>
@@ -393,11 +342,11 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
                         <label>
                             <?php _e( "Password", 'uwp-social' ); ?>
                             <br/>
-                            <input type="text" name="user_password" class="input" value="" size="25"
-                                   placeholder=""/>
+                            <input type="password" name="user_password" class="input" value="" size="25"
+                                   placeholder="" autocomplete="current-password"/>
                         </label>
 
-                        <input type="submit" value="<?php _e( "Continue", 'uwp-social' ); ?>"
+                        <input type="submit" value="<?php esc_attr_e( "Continue", 'uwp-social' ); ?>"
                                class="button-primary">
 
                         <a href="javascript:void(0);" onclick="display_mapping_options();"
@@ -408,12 +357,12 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
 
             <input type="hidden" id="redirect_to" name="redirect_to"
                    value="<?php echo esc_url( $redirect_to ); ?>">
-            <input type="hidden" id="provider" name="provider" value="<?php echo $provider ?>">
+            <input type="hidden" id="provider" name="provider" value="<?php echo esc_attr( $provider ); ?>">
             <input type="hidden" id="action" name="action" value="uwp_social_account_linking">
             <input type="hidden" id="account_linking" name="account_linking" value="1">
         </form>
 
-        <form method="post" action="<?php echo site_url( 'wp-login.php', 'login_post' ); ?>" id="info-form">
+        <form method="post" action="<?php echo esc_url( site_url( 'wp-login.php', 'login_post' ) ); ?>" id="info-form">
             <table id="mapping-complete-info" border="0">
                 <tr>
                     <td valign="top" width="50%" style="text-align:center;">
@@ -421,7 +370,7 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
                             <h4><?php _e( "New to our website", 'uwp-social' ); ?>?</h4>
                         <?php endif; ?>
 
-                        <p><?php printf( __( "Please fill in your information in the form below. Once completed, you will be able to automatically sign into our website through your %s ID", 'uwp-social' ), $provider_name ); ?>
+                        <p><?php printf( __( "Please fill in your information in the form below. Once completed, you will be able to automatically sign into our website through your %s ID", 'uwp-social' ), esc_html( $provider_name ) ); ?>
                             .</p>
                     </td>
                 </tr>
@@ -447,7 +396,7 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
                             </label>
                         <?php endif; ?>
 
-                        <input type="submit" value="<?php _e( "Continue", 'uwp-social' ); ?>"
+                        <input type="submit" value="<?php esc_attr_e( "Continue", 'uwp-social' ); ?>"
                                class="button-primary">
 
                         <?php if ( $linking_enabled ): ?>
@@ -460,14 +409,14 @@ $redirect_to               = isset($args['redirect_to']) ? $args['redirect_to'] 
 
             <input type="hidden" id="redirect_to" name="redirect_to"
                    value="<?php echo esc_url( $redirect_to ); ?>">
-            <input type="hidden" id="provider" name="provider" value="<?php echo $provider; ?>">
+            <input type="hidden" id="provider" name="provider" value="<?php echo esc_attr( $provider ); ?>">
             <input type="hidden" id="action" name="action" value="uwp_social_account_linking">
             <input type="hidden" id="profile_completion" name="profile_completion" value="1">
         </form>
     </div>
 
     <p class="back-to-home">
-        <a href="<?php echo esc_url( home_url() ); ?>">&#8592; <?php printf( __( "Back to %s", 'uwp-social' ), get_bloginfo( 'name' ) ); ?></a>
+        <a href="<?php echo esc_url( home_url() ); ?>">&#8592; <?php printf( __( "Back to %s", 'uwp-social' ), esc_html( get_bloginfo( 'name' ) ) ); ?></a>
     </p>
 </div>
 

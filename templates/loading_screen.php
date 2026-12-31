@@ -1,3 +1,8 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -38,7 +43,7 @@
 	<script>
         function init() {
             setTimeout(function () {
-                window.location.replace(window.location.href + "&uwp_redirect_to_provider=true");
+                window.location.replace(window.location.href.split("#")[0] + "&uwp_redirect_to_provider=true");
             }, 250);
         }
 	</script>

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 $providers = uwp_get_available_social_providers();
 
 if ( isset( $providers ) && count( $providers ) > 0 ) {
@@ -68,7 +72,7 @@ if ( isset( $providers ) && count( $providers ) > 0 ) {
 					$btn_output .= aui()->button( array(
 						'href'        => esc_url( $url ),
 						'class'       => 'ml-1 ms-1 mb-1 border-0 btn  btn-' . $social_name_class . ' btn-sm btn-circle',
-						'content'     => '<i class="' . $social_icon_class . '  fa-fw fa-lg"></i>',
+						'content'     => '<i class="' . esc_attr( $social_icon_class ) . '  fa-fw fa-lg"></i>',
 						'data-toggle' => 'tooltip',
 						'title'       => $provider_name,
 					) );
